@@ -27,18 +27,60 @@ const VALID_PARTICLES = new Set([
   'geometric'
 ])
 
+function pickTopicIcon(text, fallback = '💡') {
+  const s = String(text || '').toLowerCase()
+  if (/\b(delhi|city|cities|fort|monument|temple|palace|empire|dynasty|kingdom|architecture|ruins|heritage)\b/.test(s)) return '🏛️'
+  if (/\b(history|ancient|century|era|medieval|colonial|independence|mughal|sultanate|war|treaty)\b/.test(s)) return '📜'
+  if (/\b(river|yamuna|ganga|water|ocean|sea|rain|flood|dam|lake)\b/.test(s)) return '🌊'
+  if (/\b(mountain|hill|ridge|geography|climate|monsoon|terrain|plateau|map|region|location)\b/.test(s)) return '🗺️'
+  if (/\b(culture|art|festival|food|cuisine|language|music|literature|tradition)\b/.test(s)) return '🎭'
+  if (/\b(economy|trade|market|finance|gdp|commerce|business|industry|growth)\b/.test(s)) return '📈'
+  if (/\b(sun|solar|light|photon|energy|heat)\b/.test(s)) return '☀️'
+  if (/\b(plant|leaf|leaves|chloroplast|photosynthesis|tree|forest|botany)\b/.test(s)) return '🌿'
+  if (/\b(dna|gene|cell|biology|mitosis|organism|protein|enzyme)\b/.test(s)) return '🧬'
+  if (/\b(brain|neural|neuron|ai|machine learning|deep learning|intelligence)\b/.test(s)) return '🧠'
+  if (/\b(tcp|http|network|server|client|packet|internet|cloud|router|protocol)\b/.test(s)) return '🌐'
+  if (/\b(atom|electron|proton|quantum|nuclear|physics|particle)\b/.test(s)) return '⚛️'
+  if (/\b(planet|orbit|gravity|space|galaxy|star|moon|universe)\b/.test(s)) return '🪐'
+  if (/\b(wave|sound|frequency|signal|spectrum|oscillation)\b/.test(s)) return '〰️'
+  if (/\b(math|geometry|triangle|calculus|equation|theorem|algebra|pythagoras|sulba)\b/.test(s)) return '📐'
+  if (/\b(code|program|software|algorithm|database|binary|function)\b/.test(s)) return '💻'
+  return fallback
+}
+
+function buildEntitiesFromBullets(bullets, heading, palette, defaultIcon) {
+  const cleanBullets = Array.isArray(bullets) ? bullets.filter(Boolean) : []
+  const items = cleanBullets.length ? cleanBullets.slice(0, 4) : [heading, 'Key Context', 'Core Mechanism', 'Impact & Takeaway']
+  return items.map((b, i) => {
+    const str = String(b).trim()
+    const parts = str.split(/[:—-]/)
+    const label = (parts[0] || str).trim().slice(0, 22)
+    const sub = (parts.slice(1).join(' ').trim() || str).slice(0, 36)
+    return {
+      id: `e${i + 1}`,
+      icon: pickTopicIcon(str, ['🏛️', '🗺️', '📜', '✨'][i % 4] || defaultIcon),
+      label: label || `Point ${i + 1}`,
+      sub,
+      color: palette[i % palette.length]
+    }
+  })
+}
+
 /**
- * Deterministic semantic fallback visual spec generator so every topic
- * gets relatable icons, flows, and animations even without AI.
+ * Deterministic semantic fallback visual spec generator using strict word-boundary
+ * matching and topic-extracted entities so unrelated visuals never appear.
  */
 export function buildHeuristicVisualSpec(title, scene, idx = 0) {
   const heading = scene.heading || scene.keyTerm || `Scene ${idx + 1}`
   const bullets = Array.isArray(scene.bullets) ? scene.bullets : []
-  const text = `${title || ''} ${heading} ${scene.visual_hint || scene.visualPrompt || ''} ${bullets.join(' ')} ${scene.narration || ''}`.toLowerCase()
+  const fullText = `${title || ''} ${heading} ${scene.visual_hint || scene.visualPrompt || ''} ${bullets.join(' ')} ${scene.narration || ''}`.toLowerCase()
+  const sceneText = `${heading} ${scene.visual_hint || scene.visualPrompt || ''} ${bullets.join(' ')}`.toLowerCase()
+  const mainIcon = pickTopicIcon(fullText, '💡')
+  const palette = ['#38BDF8', '#10B981', '#F59E0B', '#A855F7']
 
-  // Domain detection
-  if (text.includes('photo') || text.includes('chloroplast') || text.includes('plant') || text.includes('calvin') || text.includes('atp')) {
-    const isCalvin = text.includes('calvin') || text.includes('glucose') || text.includes('cycle')
+  // 1. Photosynthesis / Plant Biology
+  if (/\b(photosynthesis|chloroplast|thylakoid|calvin cycle|chlorophyll)\b/.test(fullText)) {
+    const isCalvin = /\b(calvin|glucose|cycle)\b/.test(sceneText)
     return {
       scene_id: scene.id || idx + 1,
       archetype: isCalvin ? 'cycle_loop' : 'concept_spotlight',
@@ -46,7 +88,7 @@ export function buildHeuristicVisualSpec(title, scene, idx = 0) {
       secondary_color: '#F59E0B',
       bg_particles: 'photons',
       center_icon: isCalvin ? '🍬' : '🌿',
-      center_label: isCalvin ? 'Calvin Cycle' : 'Chloroplast',
+      center_label: heading.slice(0, 22),
       entities: [
         { id: 'sun', icon: '☀️', label: 'Sunlight', sub: 'Light Photons', color: '#F59E0B' },
         { id: 'h2o', icon: '💧', label: 'H₂O + CO₂', sub: 'Raw Inputs', color: '#38BDF8' },
@@ -63,7 +105,8 @@ export function buildHeuristicVisualSpec(title, scene, idx = 0) {
     }
   }
 
-  if (text.includes('neural') || text.includes('deep learning') || text.includes('ai') || text.includes('perceptron') || text.includes('transformer') || text.includes('machine learning')) {
+  // 2. Neural Networks / Deep Learning
+  if (/\b(neural network|neural networks|deep learning|perceptron|backpropagation|transformer|machine learning)\b/.test(fullText)) {
     return {
       scene_id: scene.id || idx + 1,
       archetype: 'neural_net',
@@ -72,23 +115,15 @@ export function buildHeuristicVisualSpec(title, scene, idx = 0) {
       bg_particles: 'data_bits',
       center_icon: '🧠',
       center_label: heading.slice(0, 22),
-      entities: [
-        { id: 'in', icon: '📥', label: 'Input Features', sub: 'Raw Vectors', color: '#38BDF8' },
-        { id: 'h1', icon: '⚙️', label: 'Hidden Layer 1', sub: 'Weights & Bias', color: '#8B5CF6' },
-        { id: 'h2', icon: '⚡', label: 'Activation', sub: 'ReLU / Softmax', color: '#EC4899' },
-        { id: 'out', icon: '🎯', label: 'Prediction', sub: 'Class Probabilities', color: '#10B981' }
-      ],
-      flows: [
-        { from: 'in', to: 'h1', label: 'Forward Pass', particle: '⚡' },
-        { from: 'h1', to: 'h2', label: 'Weighted Sum', particle: '✨' },
-        { from: 'h2', to: 'out', label: 'Output', particle: '🎯' }
-      ],
+      entities: buildEntitiesFromBullets(bullets, heading, ['#38BDF8', '#8B5CF6', '#EC4899', '#10B981'], '🧠'),
+      flows: [],
       callouts: bullets.slice(0, 3),
       equation: 'y = σ(W · x + b)'
     }
   }
 
-  if (text.includes('tcp') || text.includes('http') || text.includes('api') || text.includes('network') || text.includes('server') || text.includes('socket') || text.includes('dns')) {
+  // 3. Computer Networking (strictly word-boundary matched!)
+  if (/\b(tcp|udp|http|https|ip address|dns|socket|packet|three-way handshake|syn-ack|client-server|router)\b/.test(fullText)) {
     return {
       scene_id: scene.id || idx + 1,
       archetype: 'network_flow',
@@ -111,7 +146,8 @@ export function buildHeuristicVisualSpec(title, scene, idx = 0) {
     }
   }
 
-  if (text.includes('tree') || text.includes('bst') || text.includes('graph') || text.includes('binary') || text.includes('heap') || text.includes('recursion')) {
+  // 4. Data Structure Trees / Graphs
+  if (/\b(binary search tree|bst|avl tree|red-black tree|binary tree|heap|recursion tree)\b/.test(fullText)) {
     return {
       scene_id: scene.id || idx + 1,
       archetype: 'tree_graph',
@@ -120,19 +156,16 @@ export function buildHeuristicVisualSpec(title, scene, idx = 0) {
       bg_particles: 'geometric',
       center_icon: '🌳',
       center_label: heading.slice(0, 22),
-      entities: [
-        { id: 'root', icon: '🔵', label: 'Root (50)', sub: 'Entry Point', color: '#6366F1' },
-        { id: 'left', icon: '🟢', label: 'Left (<50)', sub: '30 → 15, 40', color: '#10B981' },
-        { id: 'right', icon: '🟣', label: 'Right (>50)', sub: '75 → 60, 90', color: '#A855F7' }
-      ],
+      entities: buildEntitiesFromBullets(bullets, heading, palette, '🌳'),
       flows: [],
       callouts: bullets.slice(0, 3),
       equation: 'Time: O(log n) average'
     }
   }
 
-  if (text.includes('gravity') || text.includes('orbit') || text.includes('solar') || text.includes('planet') || text.includes('atom') || text.includes('electron') || text.includes('nuclear')) {
-    const isAtom = text.includes('atom') || text.includes('electron')
+  // 5. Physics Orbits / Atoms
+  if (/\b(gravity|orbit|orbital|solar system|planet|planetary|atom|atomic|electron|nucleus)\b/.test(fullText)) {
+    const isAtom = /\b(atom|atomic|electron|nucleus)\b/.test(fullText)
     return {
       scene_id: scene.id || idx + 1,
       archetype: 'physics_orbit',
@@ -140,19 +173,16 @@ export function buildHeuristicVisualSpec(title, scene, idx = 0) {
       secondary_color: '#38BDF8',
       bg_particles: isAtom ? 'atoms' : 'stars',
       center_icon: isAtom ? '⚛️' : '☀️',
-      center_label: isAtom ? 'Nucleus' : 'Central Mass',
-      entities: [
-        { id: 'o1', icon: isAtom ? '⚡' : '🌍', label: isAtom ? 'Inner Shell' : 'Inner Orbit', sub: 'High Velocity', color: '#38BDF8' },
-        { id: 'o2', icon: isAtom ? '🔵' : '🪐', label: isAtom ? 'Valence Shell' : 'Outer Orbit', sub: 'Stable Trajectory', color: '#A855F7' },
-        { id: 'o3', icon: '✨', label: 'Energy Field', sub: 'Force Balance', color: '#10B981' }
-      ],
+      center_label: heading.slice(0, 22),
+      entities: buildEntitiesFromBullets(bullets, heading, ['#38BDF8', '#A855F7', '#10B981', '#F59E0B'], isAtom ? '⚛️' : '🪐'),
       flows: [],
       callouts: bullets.slice(0, 3),
       equation: isAtom ? 'E = hf' : 'F = G(m₁m₂)/r²'
     }
   }
 
-  if (text.includes('wave') || text.includes('sound') || text.includes('frequency') || text.includes('signal') || text.includes('ac ') || text.includes('quantum') || text.includes('electromagnetic')) {
+  // 6. Wave Mechanics
+  if (/\b(wavelength|frequency|sound wave|electromagnetic wave|sine wave|oscillation|doppler|ac current)\b/.test(fullText)) {
     return {
       scene_id: scene.id || idx + 1,
       archetype: 'wave_mechanics',
@@ -161,39 +191,39 @@ export function buildHeuristicVisualSpec(title, scene, idx = 0) {
       bg_particles: 'waves',
       center_icon: '〰️',
       center_label: heading.slice(0, 22),
-      entities: [
-        { id: 'amp', icon: '📶', label: 'Amplitude', sub: 'Peak Intensity', color: '#06B6D4' },
-        { id: 'freq', icon: '⏱️', label: 'Frequency', sub: 'Cycles / Sec (Hz)', color: '#EC4899' },
-        { id: 'wl', icon: '📏', label: 'Wavelength (λ)', sub: 'Crest to Crest', color: '#10B981' }
-      ],
+      entities: buildEntitiesFromBullets(bullets, heading, ['#06B6D4', '#EC4899', '#10B981'], '〰️'),
       flows: [],
       callouts: bullets.slice(0, 3),
       equation: 'v = f · λ'
     }
   }
 
-  if (text.includes('history') || text.includes('timeline') || text.includes('evolution') || text.includes('era') || text.includes('ancient') || text.includes('century') || text.includes('revolution')) {
+  // 7. History / Geography / Evolution / Timeline
+  if (/\b(history|historical|evolution|timeline|ancient|century|era|dynasty|empire|cities|mughal|sultanate|heritage|monument|geography)\b/.test(sceneText) ||
+      /\b(history|historical|evolution|timeline|ancient|dynasty|empire)\b/.test(fullText)) {
+    const timelinePalette = ['#F59E0B', '#38BDF8', '#10B981', '#A855F7']
+    const entities = buildEntitiesFromBullets(bullets, heading, timelinePalette, mainIcon)
     return {
       scene_id: scene.id || idx + 1,
-      archetype: 'timeline_story',
+      archetype: idx % 2 === 0 ? 'timeline_story' : 'concept_spotlight',
       mood_color: '#F59E0B',
       secondary_color: '#10B981',
       bg_particles: 'stars',
-      center_icon: '📜',
-      center_label: heading.slice(0, 22),
-      entities: bullets.slice(0, 3).map((b, i) => ({
-        id: `m${i}`,
-        icon: ['🏛️', '⚙️', '🚀'][i] || '📌',
-        label: `Phase ${i + 1}`,
-        sub: b.slice(0, 36),
-        color: ['#F59E0B', '#38BDF8', '#10B981'][i] || '#6366F1'
+      center_icon: mainIcon,
+      center_label: heading.slice(0, 24),
+      entities,
+      flows: entities.slice(0, -1).map((ent, i) => ({
+        from: ent.id,
+        to: entities[i + 1].id,
+        label: 'Evolved',
+        particle: mainIcon
       })),
-      flows: [],
       callouts: bullets.slice(0, 3)
     }
   }
 
-  if (text.includes('vs') || text.includes('compare') || text.includes('difference') || text.includes('advantage') || text.includes('tradeoff')) {
+  // 8. Comparison / Tradeoffs
+  if (/\b(vs|versus|compare|comparison|difference|differences|advantage|tradeoff|pros and cons)\b/.test(sceneText)) {
     return {
       scene_id: scene.id || idx + 1,
       archetype: 'comparison_split',
@@ -202,37 +232,14 @@ export function buildHeuristicVisualSpec(title, scene, idx = 0) {
       bg_particles: 'geometric',
       center_icon: '⚖️',
       center_label: heading.slice(0, 22),
-      entities: [
-        { id: 'a', icon: '⚡', label: 'Approach A', sub: bullets[0] ? bullets[0].slice(0, 38) : 'Primary Mechanism', color: '#38BDF8' },
-        { id: 'b', icon: '🛡️', label: 'Approach B', sub: bullets[1] ? bullets[1].slice(0, 38) : 'Alternative Tradeoff', color: '#EC4899' }
-      ],
+      entities: buildEntitiesFromBullets(bullets, heading, ['#38BDF8', '#EC4899'], '⚖️'),
       flows: [],
       callouts: bullets.slice(0, 3)
     }
   }
 
-  if (text.includes('cycle') || text.includes('loop') || text.includes('mitosis') || text.includes('water') || text.includes('krebs') || text.includes('feedback')) {
-    return {
-      scene_id: scene.id || idx + 1,
-      archetype: 'cycle_loop',
-      mood_color: '#10B981',
-      secondary_color: '#38BDF8',
-      bg_particles: 'photons',
-      center_icon: '🔄',
-      center_label: heading.slice(0, 22),
-      entities: (bullets.length >= 3 ? bullets.slice(0, 4) : ['Initiate', 'Process', 'Transform', 'Feedback']).map((b, i) => ({
-        id: `c${i}`,
-        icon: ['1️⃣', '2️⃣', '3️⃣', '4️⃣'][i],
-        label: `Stage ${i + 1}`,
-        sub: String(b).slice(0, 30),
-        color: ['#38BDF8', '#10B981', '#F59E0B', '#A855F7'][i % 4]
-      })),
-      flows: [],
-      callouts: bullets.slice(0, 3)
-    }
-  }
-
-  if (text.includes('sulba') || text.includes('pythagor') || text.includes('geometry') || text.includes('calculus') || text.includes('equation') || text.includes('theorem') || text.includes('formula')) {
+  // 9. Math / Geometry
+  if (/\b(sulba|pythagoras|pythagorean|geometry|calculus|equation|theorem|formula|algebra|triangle)\b/.test(fullText)) {
     return {
       scene_id: scene.id || idx + 1,
       archetype: 'equation_math',
@@ -241,57 +248,37 @@ export function buildHeuristicVisualSpec(title, scene, idx = 0) {
       bg_particles: 'geometric',
       center_icon: '📐',
       center_label: heading.slice(0, 22),
-      entities: bullets.slice(0, 3).map((b, i) => ({
-        id: `eq${i}`,
-        icon: ['📏', '🔺', '✨'][i] || '📌',
-        label: `Step ${i + 1}`,
-        sub: b.slice(0, 32),
-        color: ['#6366F1', '#10B981', '#F59E0B'][i % 3]
-      })),
+      entities: buildEntitiesFromBullets(bullets, heading, ['#6366F1', '#10B981', '#F59E0B'], '📐'),
       flows: [],
       callouts: bullets.slice(0, 3),
-      equation: text.includes('pythagor') || text.includes('sulba') ? 'a² + b² = c²' : 'f(x) → Δy / Δx'
+      equation: /\b(pythagor|sulba)\b/.test(fullText) ? 'a² + b² = c²' : 'f(x) → Δy / Δx'
     }
   }
 
-  // Rotate through rich non-flowchart archetypes so every scene looks distinct & engaging!
-  const fallbackArchetypes = ['concept_spotlight', 'cycle_loop', 'timeline_story', 'wave_mechanics', 'bar_chart']
+  // 10. General Topic-Specific Spotlight / Cycle / Timeline / Chart (uses real scene bullets & topic icons)
+  const fallbackArchetypes = ['concept_spotlight', 'timeline_story', 'cycle_loop', 'bar_chart']
   const chosenArch = fallbackArchetypes[idx % fallbackArchetypes.length]
-  const palette = [
-    ['#6366F1', '#10B981'],
-    ['#EC4899', '#38BDF8'],
-    ['#F59E0B', '#8B5CF6'],
-    ['#10B981', '#06B6D4']
-  ][idx % 4]
-
-  const entityIcons = ['💡', '🔬', '⚡', '🎯', '🧩', '🚀']
-  const entities = (bullets.length ? bullets.slice(0, 4) : [heading, 'Core Mechanism', 'Key Interaction', 'Practical Impact']).map((b, i) => ({
-    id: `e${i}`,
-    icon: entityIcons[(idx + i) % entityIcons.length],
-    label: String(b).split(/[:—-]/)[0].trim().slice(0, 22) || `Concept ${i + 1}`,
-    sub: String(b).slice(0, 36),
-    color: ['#38BDF8', '#10B981', '#F59E0B', '#A855F7'][i % 4]
-  }))
+  const entities = buildEntitiesFromBullets(bullets, heading, palette, mainIcon)
 
   return {
     scene_id: scene.id || idx + 1,
     archetype: chosenArch,
-    mood_color: palette[0],
-    secondary_color: palette[1],
+    mood_color: palette[idx % palette.length],
+    secondary_color: palette[(idx + 1) % palette.length],
     bg_particles: ['photons', 'geometric', 'stars', 'waves'][idx % 4],
-    center_icon: entityIcons[idx % entityIcons.length],
+    center_icon: mainIcon,
     center_label: heading.slice(0, 24),
     entities,
     flows: entities.slice(0, -1).map((ent, i) => ({
       from: ent.id,
       to: entities[i + 1].id,
-      label: 'Drives',
-      particle: '✨'
+      label: 'Connects',
+      particle: mainIcon
     })),
     callouts: bullets.slice(0, 3),
     bars: entities.map((e, i) => ({
       label: e.label.slice(0, 12),
-      value: [55, 75, 92, 68][i % 4],
+      value: [62, 78, 92, 71][i % 4],
       color: e.color
     }))
   }
@@ -333,15 +320,7 @@ function sanitizeVisualSpec(raw, title, scene, idx) {
     entities,
     flows,
     callouts: Array.isArray(raw.callouts) && raw.callouts.length ? raw.callouts.slice(0, 3).map(c => String(c).slice(0, 65)) : fallback.callouts,
-    equation: raw.equation
-      ? String(raw.equation)
-          .replace(/\\sum/g, 'Σ')
-          .replace(/\\times/g, '×')
-          .replace(/\\cdot/g, '·')
-          .replace(/\\rightarrow/g, '→')
-          .replace(/\\sigma/g, 'σ')
-          .slice(0, 48)
-      : fallback.equation,
+    equation: raw.equation ? String(raw.equation).slice(0, 48) : fallback.equation,
     bars: Array.isArray(raw.bars) && raw.bars.length ? raw.bars.slice(0, 5) : fallback.bars
   }
 }
@@ -353,7 +332,6 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'scenes array is required' })
     }
 
-    // If MOCK_AI is enabled, return semantic heuristic visual specs immediately
     if (process.env.MOCK_AI === 'true') {
       const visualSpecs = scenes.map((s, idx) => buildHeuristicVisualSpec(title, s, idx))
       return res.json({ visualSpecs, source: 'heuristic' })
@@ -368,25 +346,26 @@ router.post('/', async (req, res) => {
     }))
 
     const prompt = `You are a Motion Graphics Director for educational explainer videos (like Kurzgesagt / 3Blue1Brown / Gemini Flow).
-Given a lesson titled "${title || 'Educational Lesson'}" and its scenes, design a DISTINCT, RELATABLE, ANIMATED visual choreography JSON for each scene.
-Do NOT make every scene the same generic box diagram — vary the archetypes across scenes so the video feels alive and tailored to the topic!
+Given a lesson titled "${title || 'Educational Lesson'}" and its scenes, design a DISTINCT, RELATABLE, ANIMATED visual choreography JSON for each scene that DIRECTLY represents the topic.
+NEVER use unrelated tech/network terms unless the topic itself is computer networking!
+For History/Geography (e.g. Delhi, Empires, Rivers, Monuments), use "timeline_story", "concept_spotlight", "comparison_split", or "bar_chart" with icons like 🏛️ 🏰 🌊 🗺️ 📜 and labels directly from the topic!
 
 Available archetypes:
-- "cycle_loop": Circular rotating process/cycle with orbiting energy particles (best for cycles, loops, biological/chemical cycles).
-- "network_flow": Communicating nodes with animated flying packets/tokens (best for networking, APIs, client-server, protocols, pipelines).
-- "neural_net": Multi-layer glowing nodes & pulsing synapse waves (best for AI, ML, neural networks, brain/signal propagation).
-- "tree_graph": Hierarchical tree/graph with animated traversal spotlight (best for trees, hierarchies, decision paths, recursion).
-- "physics_orbit": Central glowing mass/nucleus with orbiting bodies & force vectors (best for space, gravity, atoms, solar systems).
-- "wave_mechanics": Oscillating animated sine/cosine waves with crest/wavelength markers (best for sound, light, signals, quantum waves, frequency).
-- "timeline_story": Animated left-to-right milestone ribbon with popping era cards (best for history, evolution, step-by-step progressions).
-- "comparison_split": Side-by-side VS comparison cards with animated highlights (best for tradeoffs, A vs B, before vs after).
-- "equation_math": Animated geometric/coordinate visual with highlighted formula banner (best for math, geometry, physics formulas, complexity).
-- "bar_chart": Animated growing bars with data labels (best for metrics, comparisons, performance, distributions).
-- "concept_spotlight": Central glowing hero emoji/emblem with concentric aura rings and radiating satellite concepts connected by particle beams.
+- "cycle_loop": Circular rotating process/cycle with orbiting energy particles
+- "network_flow": ONLY for computer networks / APIs / client-server protocols
+- "neural_net": ONLY for AI / neural networks / brain signals
+- "tree_graph": ONLY for tree/graph data structures or hierarchies
+- "physics_orbit": Central glowing mass/nucleus with orbiting bodies
+- "wave_mechanics": Oscillating animated sine/cosine waves
+- "timeline_story": Animated left-to-right milestone ribbon with popping era cards (great for history, evolution, step-by-step progressions)
+- "comparison_split": Side-by-side VS comparison cards
+- "equation_math": Animated geometric/coordinate visual with highlighted formula banner
+- "bar_chart": Animated growing bars with data labels
+- "concept_spotlight": Central glowing hero emoji/emblem with concentric aura rings and radiating satellite concepts connected by particle beams
 
 Available bg_particles: "stars", "photons", "data_bits", "atoms", "waves", "leaves", "geometric".
 
-Return ONLY a valid JSON array (no markdown fences) of objects, one per scene, with this exact structure:
+Return ONLY a valid JSON array (no markdown fences) of objects, one per scene:
 [
   {
     "scene_id": 1,
@@ -400,7 +379,7 @@ Return ONLY a valid JSON array (no markdown fences) of objects, one per scene, w
       { "id": "e1", "icon": "emoji", "label": "short label (max 22 chars)", "sub": "short detail (max 36 chars)", "color": "#hex" }
     ],
     "flows": [
-      { "from": "e1", "to": "e2", "label": "short verb/packet", "particle": "emoji" }
+      { "from": "e1", "to": "e2", "label": "short verb", "particle": "emoji" }
     ],
     "callouts": ["short takeaway 1", "short takeaway 2"],
     "equation": "optional short formula or key expression",
@@ -411,23 +390,18 @@ Return ONLY a valid JSON array (no markdown fences) of objects, one per scene, w
 Scenes to choreograph:
 ${JSON.stringify(sceneSummaries, null, 2)}`
 
-    const geminiResult = await callGemini(prompt)
-    let parsed = geminiResult
-    if (typeof geminiResult === 'string') {
-      const cleaned = geminiResult
-        .replace(/^```(?:json)?/im, '')
-        .replace(/```$/m, '')
-        .trim()
-      try {
-        parsed = JSON.parse(cleaned)
-      } catch {
-        const match = cleaned.match(/\[[\s\S]*\]/)
-        parsed = match ? JSON.parse(match[0]) : []
-      }
-    } else if (geminiResult && !Array.isArray(geminiResult) && Array.isArray(geminiResult.visualSpecs)) {
-      parsed = geminiResult.visualSpecs
-    } else if (geminiResult && !Array.isArray(geminiResult) && Array.isArray(geminiResult.scenes)) {
-      parsed = geminiResult.scenes
+    const rawText = await callGemini(prompt)
+    const cleaned = rawText
+      .replace(/^```(?:json)?/im, '')
+      .replace(/```$/m, '')
+      .trim()
+
+    let parsed
+    try {
+      parsed = JSON.parse(cleaned)
+    } catch {
+      const match = cleaned.match(/\[[\s\S]*\]/)
+      parsed = match ? JSON.parse(match[0]) : []
     }
 
     if (!Array.isArray(parsed) || parsed.length === 0) {
