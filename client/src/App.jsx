@@ -5,6 +5,7 @@ import PromptInspector from './components/PromptInspector/PromptInspector'
 import Spinner from './components/common/Spinner'
 import ErrorBanner from './components/common/ErrorBanner'
 import ThemeToggle from './components/ThemeToggle/ThemeToggle'
+import GoogleSignInGate from './components/GoogleSignInGate/GoogleSignInGate'
 import { useLesson } from './hooks/useLesson'
 import './App.css'
 
@@ -21,8 +22,19 @@ function getInitialTheme() {
   return 'light'
 }
 
+function getInitialUser() {
+  try {
+    const saved = localStorage.getItem('clarivid-auth-user')
+    if (saved) return JSON.parse(saved)
+  } catch (e) {
+    console.error('Failed to read auth user from localStorage', e)
+  }
+  return null
+}
+
 export default function App() {
   const [theme, setTheme] = useState(getInitialTheme)
+  const [user, setUser] = useState(getInitialUser)
   const [activeTab, setActiveTab] = useState('lesson') // 'lesson' | 'inspector'
   const {
     storyboard,
@@ -79,6 +91,35 @@ export default function App() {
     generate(params)
   }
 
+  const handleSignIn = (signedInUser) => {
+    setUser(signedInUser)
+    try {
+      localStorage.setItem('clarivid-auth-user', JSON.stringify(signedInUser))
+    } catch (e) {
+      console.error('Failed to save auth user', e)
+    }
+  }
+
+  const handleSignOut = () => {
+    setUser(null)
+    try {
+      localStorage.removeItem('clarivid-auth-user')
+      window.google?.accounts?.id?.disableAutoSelect?.()
+    } catch (e) {
+      console.error('Failed to clear auth user', e)
+    }
+  }
+
+  if (!user) {
+    return (
+      <GoogleSignInGate
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onSignIn={handleSignIn}
+      />
+    )
+  }
+
   return (
     <div className="app-container">
       {/* Decorative Gen Z Chaos emoji stickers */}
@@ -95,6 +136,24 @@ export default function App() {
             {mockAi && <span className="mock-ai-badge">🤖 MOCK AI MODE</span>}
           </div>
           <div className="header-actions">
+            <div className="user-auth-pill" title={user.email}>
+              {user.picture ? (
+                <img src={user.picture} alt={user.name} className="user-auth-avatar" referrerPolicy="no-referrer" />
+              ) : (
+                <span className="user-auth-initial" aria-hidden="true">
+                  {(user.name || 'U').charAt(0).toUpperCase()}
+                </span>
+              )}
+              <span className="user-auth-name">{user.name}</span>
+              <button
+                type="button"
+                className="user-signout-btn"
+                onClick={handleSignOut}
+                title="Sign out of Google account"
+              >
+                Sign Out
+              </button>
+            </div>
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
           </div>
         </div>

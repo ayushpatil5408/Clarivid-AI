@@ -12,6 +12,7 @@ import reexplainRoute from './routes/reexplain.js'
 import askRoute from './routes/ask.js'
 import visualsRoute from './routes/visuals.js'
 import ttsRoute from './routes/tts.js'
+import authRoute from './routes/auth.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { requestLogger } from './middleware/requestLogger.js'
 
@@ -58,6 +59,7 @@ app.use('/api/reexplain', reexplainRoute)
 app.use('/api/ask', askRoute)
 app.use('/api/visuals', visualsRoute)
 app.use('/api/tts', ttsRoute)
+app.use('/api/auth', authRoute)
 
 app.use(errorHandler)
 
