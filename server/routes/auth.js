@@ -30,6 +30,11 @@ router.post('/google', async (req, res) => {
       return res.status(401).json({ error: 'Google token audience mismatch' })
     }
 
+    const isEmailVerified = payload.email_verified === 'true' || payload.email_verified === true
+    if (!isEmailVerified) {
+      return res.status(401).json({ error: 'Google account email is not verified' })
+    }
+
     return res.json({
       user: {
         id: payload.sub,
@@ -37,7 +42,7 @@ router.post('/google', async (req, res) => {
         email: payload.email || '',
         picture: payload.picture || '',
         provider: 'google',
-        verified: payload.email_verified === 'true' || payload.email_verified === true
+        verified: true
       }
     })
   } catch (err) {

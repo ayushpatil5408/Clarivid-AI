@@ -25,7 +25,13 @@ function getInitialTheme() {
 function getInitialUser() {
   try {
     const saved = localStorage.getItem('clarivid-auth-user')
-    if (saved) return JSON.parse(saved)
+    if (saved) {
+      const parsed = JSON.parse(saved)
+      if (parsed && parsed.provider === 'google' && parsed.verified) {
+        return parsed
+      }
+      localStorage.removeItem('clarivid-auth-user')
+    }
   } catch (e) {
     console.error('Failed to read auth user from localStorage', e)
   }
